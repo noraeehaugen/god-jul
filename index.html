@@ -66,7 +66,6 @@
   .sound { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 30; display: none; }
   .sound.vis { display: block; }
 
-  #yt { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -104,11 +103,8 @@
 </section>
 
 <button class="btn sound" id="sound" aria-label="Lyd av/på">Lyd av</button>
-<div id="yt"></div>
 
 <script>
-  const VIDEO_ID = "1y6smkh6c-0";   // Don't You Worry Child
-  const START_AT = 0;                // sekunder inn i låta
   const BEAT = 465;                  // ~129 bpm
 
   const $ = id => document.getElementById(id);
@@ -124,20 +120,12 @@
     }
   }
 
-  let player = null, ready = false, muted = false, running = false;
-  const tag = document.createElement("script");
-  tag.src = "https://www.youtube.com/iframe_api";
-  document.head.appendChild(tag);
-  window.onYouTubeIframeAPIReady = () => {
-    player = new YT.Player("yt", {
-      width: 2, height: 2, videoId: VIDEO_ID,
-      playerVars: { playsinline: 1, controls: 0, start: START_AT, rel: 0 },
-      events: { onReady: () => { ready = true; } }
-    });
-  };
+  const audio = new Audio("https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/a2/38/42a238aa-09e3-f9d8-27fd-4812ddfd20a1/mzaf_13908743069461169858.plus.aac.p.m4a");
+  audio.preload = "auto";
+  audio.playsInline = true;
+  let muted = false, running = false;
   function playMusic() {
-    if (!player || !ready) return;
-    try { player.seekTo(START_AT, true); if (!muted) player.unMute(); player.setVolume(100); player.playVideo(); } catch (e) {}
+    try { audio.currentTime = 0; audio.muted = muted; audio.play().catch(() => {}); } catch (e) {}
   }
 
   async function run() {
@@ -166,7 +154,7 @@
   $("sound").addEventListener("click", () => {
     muted = !muted;
     $("sound").textContent = muted ? "Lyd på" : "Lyd av";
-    if (player && ready) muted ? player.mute() : player.unMute();
+    audio.muted = muted;
   });
 </script>
 </body>
