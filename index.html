@@ -151,13 +151,13 @@
 
   // Låta bygger seg opp fra start til droppet ved DROP sekunder.
   const SRC = "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/26/a6/a1/26a6a1ae-d502-3946-f29f-6fec58d73d23/mzaf_4025206288497512953.plus.aac.p.m4a";   // Heaven Takes You Home
-  const START = 0, DROP = 15.1, FADE_IN = 1.0;
+  const START = 0, DROP = 15.1, FADE_IN = 1.0, END = 29.9, FADE_OUT = 3.0;
   const audio = new Audio();
   audio.crossOrigin = "anonymous";
   audio.preload = "auto";
   audio.playsInline = true;
   audio.src = SRC;
-  let ctx = null, gain = null, muted = false, running = false, t0 = 0;
+  let ctx = null, gain = null, muted = false, running = false, t0 = 0, runId = 0;
 
   function playMusic() {
     try {
@@ -181,13 +181,15 @@
   const songTime = () => (!audio.paused && audio.currentTime >= START - 0.5)
     ? audio.currentTime : START + (performance.now() - t0) / 1000;
   function at(t) {
-    return new Promise(res => { const tick = () => songTime() >= t ? res() : requestAnimationFrame(tick); tick(); });
+    const id = runId;   // avbrytes hvis «Se igjen» trykkes
+    return new Promise(res => { const tick = () => { if (id !== runId) return; songTime() >= t ? res() : requestAnimationFrame(tick); }; tick(); });
   }
   const b = n => DROP - n * BEAT / 1000;   // n slag før droppet
 
   async function run() {
     if (running) return;
     running = true;
+    runId++;
     t0 = performance.now();
     playMusic();
     $("sound").classList.add("vis");
@@ -213,15 +215,19 @@
     await at(b(8));  show(null); await strobe(1); show("w2");
     await at(b(4));  show(null); await strobe(1); show("w3");
     await at(b(1));  show(null); await strobe(3, 40, 50);
-    await at(DROP);  fxOn = false; await strobe(1, 80, 0); show("all");
+    await at(DROP);  await strobe(1, 80, 0); show("all");
     await at(DROP + BEAT * 14 / 1000); show(null);
-    await at(DROP + BEAT * 16 / 1000); show("ticket");
+    await at(DROP + BEAT * 16 / 1000); show("ticket"); fxDim = true;
+    // ton ut musikk og lys mot slutten av smakebiten
+    await at(END - FADE_OUT);
+    if (gain && ctx) gain.gain.setTargetAtTime(0.0001, ctx.currentTime, FADE_OUT / 4);
+    await at(END - 0.2); fxOn = false; fxDim = false;
     running = false;
   }
 
   // ---------- laserne ----------
   const cv = $("fx"), g = cv.getContext("2d");
-  let fxOn = false, dpr = 1;
+  let fxOn = false, fxDim = false, dpr = 1;
   function fit() { dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
   fit(); addEventListener("resize", fit);
   // formasjoner: spredning (grader) og om strålene kommer fra midten eller krysser fra to sider
@@ -242,13 +248,15 @@
     const t = songTime(), B = BEAT / 1000;
     const p = Math.min(1, Math.max(0, t / DROP));
     if (p < .1) return;
-    if (t > DROP - 2 * B && Math.floor(t * 16) % 2) return;          // strobe de siste to slagene
+    if (t > DROP - 2 * B && t < DROP && Math.floor(t * 16) % 2) return;   // strobe de siste to slagene
     const n = p < .35 ? 1 : p < .6 ? 3 : p < .8 ? 5 : 7;              // antall stråler bygger seg opp
-    const step = t > DROP - 4 * B ? B / 2 : B;                         // dobbelt tempo mot slutten
+    const step = t > DROP - 4 * B ? B / 2 : B;                         // dobbelt tempo mot slutten og etter droppet
     const idx = Math.floor((t - DROP) / step);
     const f = FORMS[((idx % FORMS.length) + FORMS.length) % FORMS.length];
     const W = cv.width, H = cv.height, L = Math.hypot(W, H) * 1.2;
-    g.strokeStyle = "rgba(255,255,255,.85)";
+    let a = fxDim ? .3 : .85;
+    if (t > END - FADE_OUT) a *= Math.max(0, (END - t) / FADE_OUT);   // slokkes med musikken
+    g.strokeStyle = `rgba(255,255,255,${a})`;
     g.lineWidth = (n >= 5 ? 3 : 2.5) * dpr;
     g.lineCap = "butt";
     g.beginPath();
@@ -273,7 +281,8 @@
   $("again").addEventListener("click", () => {
     document.querySelectorAll("[data-pick]").forEach(b => b.classList.remove("on"));
     show("intro");
-    fxOn = false;
+    fxOn = false; fxDim = false;
+    running = false; runId++;
     audio.pause();
   });
   $("sound").addEventListener("click", () => {
