@@ -87,16 +87,16 @@
 <canvas id="fx"></canvas>
 
 <section class="scene show" id="intro">
-  <div class="q">Har du planer<br>10. juli 2027?</div>
+  <div class="q" id="qtext"></div>
   <div class="checks">
-    <button class="check" data-pick><span class="box"></span>Nei</button>
-    <button class="check" data-pick><span class="box"></span>Nei</button>
+    <button class="check" data-pick><span class="box"></span><span class="lbl"></span></button>
+    <button class="check" data-pick><span class="box"></span><span class="lbl"></span></button>
   </div>
   <div class="hint low">Skru på lyden først.</div>
 </section>
 
 <section class="scene" id="answer">
-  <div class="q">Jo, det<br>har du.</div>
+  <div class="q" id="atext"></div>
 </section>
 
 <section class="scene" id="spin">
@@ -134,7 +134,7 @@
 <button class="btn sound" id="sound" aria-label="Lyd av/på">Lyd av</button>
 
 <script>
-  const BEAT = 480;                  // ~125 bpm
+  const BEAT = 465;                  // ~129 bpm
 
   const $ = id => document.getElementById(id);
   const scenes = ["intro", "answer", "spin", "w1", "w2", "w3", "all", "ticket"];
@@ -149,9 +149,9 @@
     }
   }
 
-  // Låta bygger seg opp fra start til droppet ved DROP sekunder.
-  const SRC = "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/26/a6/a1/26a6a1ae-d502-3946-f29f-6fec58d73d23/mzaf_4025206288497512953.plus.aac.p.m4a";   // Heaven Takes You Home
-  const START = 0, DROP = 15.1, FADE_IN = 1.0, END = 29.9, FADE_OUT = 3.0;
+  // Låta starter i den rolige delen (START) og bygger seg opp til droppet (DROP).
+  const SRC = "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/a2/38/42a238aa-09e3-f9d8-27fd-4812ddfd20a1/mzaf_13908743069461169858.plus.aac.p.m4a";   // Don't You Worry Child
+  const START = 6.8, DROP = 17.0, FADE_IN = 2.0, END = 29.9, FADE_OUT = 3.0;
   const audio = new Audio();
   audio.crossOrigin = "anonymous";
   audio.preload = "auto";
@@ -193,9 +193,8 @@
     t0 = performance.now();
     playMusic();
     $("sound").classList.add("vis");
-    await wait(400);
 
-    // spinner: tre prikker som snur seg (peker opp/ned) på hvert slag
+    // spinner + lys mens låta bygger seg opp
     show("spin");
     fxOn = true;
     let spinning = true;
@@ -205,13 +204,8 @@
       $("tri").style.transform = `rotate(${n * 60}deg)`;
       requestAnimationFrame(step);
     })();
-    await at(b(20)); spinning = false;
-
-    // hardt klipp: lasere av, bare tekst
-    fxOn = false;
-    show("answer");
-    await at(b(13)); show(null);
-    await at(b(12)); fxOn = true; await strobe(1); show("w1");
+    await at(b(12)); spinning = false;
+    show(null); await strobe(1); show("w1");
     await at(b(8));  show(null); await strobe(1); show("w2");
     await at(b(4));  show(null); await strobe(1); show("w3");
     await at(b(1));  show(null); await strobe(3, 40, 50);
@@ -246,7 +240,7 @@
     g.clearRect(0, 0, cv.width, cv.height);
     if (!fxOn) return;
     const t = songTime(), B = BEAT / 1000;
-    const p = Math.min(1, Math.max(0, t / DROP));
+    const p = Math.min(1, Math.max(0, (t - START) / (DROP - START)));
     if (p < .1) return;
     if (t > DROP - 2 * B && t < DROP && Math.floor(t * 16) % 2) return;   // strobe de siste to slagene
     const n = p < .35 ? 1 : p < .6 ? 3 : p < .8 ? 5 : 7;              // antall stråler bygger seg opp
@@ -273,17 +267,55 @@
     g.stroke();
   })();
 
-  document.querySelectorAll("[data-pick]").forEach(btn => btn.addEventListener("click", () => {
-    if (running) return;
-    btn.classList.add("on");
-    run();
-  }));
-  $("again").addEventListener("click", () => {
-    document.querySelectorAll("[data-pick]").forEach(b => b.classList.remove("on"));
+  // ---------- spørsmålene (i stillhet) ----------
+  const QUESTIONS = [
+    { q: "Hvor glad er<br>du i meg?",          a: ["Mye", "Veldig mye"], r: "Riktig svar." },
+    { q: "Er du bekymret<br>for noe?",         a: ["Ja", "Litt"],        r: "Don't you worry." },
+    { q: "Liker du høy<br>musikk?",            a: ["Ja", "JA"],          r: "Jeg visste det." },
+    { q: "Har du planer<br>10. juli 2027?",    a: ["Nei", "Nei"],        r: "Jo, det<br>har du." },
+  ];
+  let qi = 0, busy = false, unlocked = false;
+  const picks = [...document.querySelectorAll("[data-pick]")];
+  function ask(i) {
+    const Q = QUESTIONS[i];
+    $("qtext").innerHTML = Q.q;
+    picks.forEach((btn, k) => { btn.classList.remove("on"); btn.querySelector(".lbl").textContent = Q.a[k]; });
     show("intro");
+  }
+  // iPhone krever at lyden låses opp i et trykk; spill av lydløst og stopp med en gang
+  function unlockAudio() {
+    if (unlocked) return; unlocked = true;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC(); gain = ctx.createGain(); gain.gain.value = 0.0001;
+      ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination);
+      ctx.resume();
+      audio.play().then(() => { audio.pause(); audio.currentTime = START; }).catch(() => {});
+    } catch (e) {}
+  }
+  picks.forEach(btn => btn.addEventListener("click", async () => {
+    if (busy || running) return;
+    busy = true;
+    unlockAudio();
+    btn.classList.add("on");
+    await wait(380);
+    $("atext").innerHTML = QUESTIONS[qi].r;
+    show("answer");
+    await wait(1700);
+    show(null);
+    await wait(250);
+    qi++;
+    if (qi < QUESTIONS.length) ask(qi);
+    else run();
+    busy = false;
+  }));
+  ask(0);
+
+  $("again").addEventListener("click", () => {
     fxOn = false; fxDim = false;
     running = false; runId++;
     audio.pause();
+    qi = 0; ask(0);
   });
   $("sound").addEventListener("click", () => {
     muted = !muted;
