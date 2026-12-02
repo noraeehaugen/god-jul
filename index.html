@@ -120,32 +120,57 @@
     }
   }
 
-  const audio = new Audio("https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/a2/38/42a238aa-09e3-f9d8-27fd-4812ddfd20a1/mzaf_13908743069461169858.plus.aac.p.m4a");
+  // Låta starter i den rolige delen og bygger seg opp til droppet ved DROP sekunder.
+  const SRC = "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/a2/38/42a238aa-09e3-f9d8-27fd-4812ddfd20a1/mzaf_13908743069461169858.plus.aac.p.m4a";
+  const START = 6.8, DROP = 17.0, FADE_IN = 3.0;
+  const audio = new Audio();
+  audio.crossOrigin = "anonymous";
   audio.preload = "auto";
   audio.playsInline = true;
-  let muted = false, running = false;
+  audio.src = SRC;
+  let ctx = null, gain = null, muted = false, running = false, t0 = 0;
+
   function playMusic() {
-    try { audio.currentTime = 0; audio.muted = muted; audio.play().catch(() => {}); } catch (e) {}
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+        gain = ctx.createGain();
+        ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination);
+      }
+      ctx.resume();
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(muted ? 0.0001 : 1, now + FADE_IN);
+      audio.currentTime = START;
+      audio.play().catch(() => {});
+    } catch (e) { audio.currentTime = START; audio.play().catch(() => {}); }
   }
+
+  // hvor langt vi er kommet i låta (faller tilbake på klokka hvis lyden ikke spiller)
+  const songTime = () => (!audio.paused && audio.currentTime >= START - 0.5)
+    ? audio.currentTime : START + (performance.now() - t0) / 1000;
+  function at(t) {
+    return new Promise(res => { const tick = () => songTime() >= t ? res() : requestAnimationFrame(tick); tick(); });
+  }
+  const b = n => DROP - n * BEAT / 1000;   // n slag før droppet
 
   async function run() {
     if (running) return;
     running = true;
+    t0 = performance.now();
     playMusic();
     show(null);
     $("sound").classList.add("vis");
 
-    await wait(BEAT * 6);
-    await strobe(1);
-    show("w1"); await wait(BEAT * 2);
-    show(null); await strobe(1);
-    show("w2"); await wait(BEAT * 2);
-    show(null); await strobe(1);
-    show("w3"); await wait(BEAT * 2);
-    show(null); await strobe(3, 50, 60);
-    show("all"); await wait(BEAT * 8);
-    show(null); await wait(BEAT);
-    show("ticket");
+    await at(b(12)); await strobe(1); show("w1");
+    await at(b(8));  show(null); await strobe(1); show("w2");
+    await at(b(4));  show(null); await strobe(1); show("w3");
+    await at(b(1));  show(null); await strobe(3, 40, 50);
+    await at(DROP);  await strobe(1, 80, 0); show("all");
+    await at(DROP + BEAT * 14 / 1000); show(null);
+    await at(DROP + BEAT * 16 / 1000); show("ticket");
     running = false;
   }
 
@@ -154,7 +179,8 @@
   $("sound").addEventListener("click", () => {
     muted = !muted;
     $("sound").textContent = muted ? "Lyd på" : "Lyd av";
-    audio.muted = muted;
+    if (gain && ctx) gain.gain.setTargetAtTime(muted ? 0.0001 : 1, ctx.currentTime, 0.05);
+    else audio.muted = muted;
   });
 </script>
 </body>
