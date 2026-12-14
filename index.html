@@ -57,10 +57,10 @@
   /* ticket */
   #ticket { justify-content: center; gap: 28px; }
   .tk { width: min(340px, 94%); background: var(--paper); color: var(--ink); text-align: left;
-    -webkit-mask: radial-gradient(circle 10px at 0 68%, transparent 98%, #000) left / 51% 100% no-repeat,
-                  radial-gradient(circle 10px at 100% 68%, transparent 98%, #000) right / 51% 100% no-repeat;
-            mask: radial-gradient(circle 10px at 0 68%, transparent 98%, #000) left / 51% 100% no-repeat,
-                  radial-gradient(circle 10px at 100% 68%, transparent 98%, #000) right / 51% 100% no-repeat; }
+    -webkit-mask: radial-gradient(circle 10px at 0 calc(100% - 83px), transparent 98%, #000) left / 51% 100% no-repeat,
+                  radial-gradient(circle 10px at 100% calc(100% - 83px), transparent 98%, #000) right / 51% 100% no-repeat;
+            mask: radial-gradient(circle 10px at 0 calc(100% - 83px), transparent 98%, #000) left / 51% 100% no-repeat,
+                  radial-gradient(circle 10px at 100% calc(100% - 83px), transparent 98%, #000) right / 51% 100% no-repeat; }
   .tk-top { padding: 22px 22px 18px; border-bottom: 1px solid var(--ink); }
   .tk-label { font-family: "Space Mono", monospace; font-size: 10px; letter-spacing: .25em; text-transform: uppercase; }
   .tk-name { font-weight: 900; font-stretch: 125%; font-size: 34px; line-height: .92; text-transform: uppercase; margin-top: 10px; }
@@ -121,6 +121,7 @@
       <div class="tk-cell"><div class="tk-label">Dato</div><div class="tk-val">Lør 10.07<br>2027</div></div>
       <div class="tk-cell"><div class="tk-label">Sted</div><div class="tk-val">Ullevi<br>Göteborg</div></div>
       <div class="tk-cell wide"><div class="tk-label">Gjester</div><div class="tk-val">Ane, Nora,<br>Jonas + Sean</div></div>
+      <div class="tk-cell wide"><div class="tk-label">Hotell · 2 netter</div><div class="tk-val">Scandic Draken<br>10.–12.07</div></div>
     </div>
     <div class="tk-tear"></div>
     <div class="tk-stub">
